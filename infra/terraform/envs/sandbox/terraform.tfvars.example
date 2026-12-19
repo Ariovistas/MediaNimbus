@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (git-ignored) and edit. Example values only.
+deploy            = false
+region            = "us-east-1"
+name              = "medianimbus-sbx"
+alarm_email       = "alerts@example.com"
+monthly_limit_usd = 5
+private_subnets   = ["subnet-0example000000001", "subnet-0example000000002"]

@@ -1,0 +1,16 @@
+.git
+.github
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.venv
+venv
+demo-run
+bench-run
+.medianimbus
+web/node_modules
+docs/images
+*.mp4
+*.mov
+*.m4v

@@ -1,0 +1,73 @@
+# Local stack. Nothing here talks to AWS.
+#   docker compose up --build                         API + dashboard + worker, files on a volume
+#   MEDIANIMBUS_BLOB_BACKEND=s3 docker compose --profile s3 up --build
+#                                                     source uploads go to MinIO (S3 API, versioned bucket)
+#   docker compose --profile ollama up --build        adds a local Ollama for the optional model summary
+# The credentials below are fixed local development values for MinIO, not secrets. Change them before
+# exposing MinIO beyond your machine.
+name: medianimbus
+
+services:
+  app:
+    build: .
+    image: medianimbus:local
+    ports:
+      - "127.0.0.1:8040:8040"
+    volumes:
+      - medianimbus-data:/data
+    environment:
+      MEDIANIMBUS_PROFILE: local
+      MEDIANIMBUS_BLOB_BACKEND: ${MEDIANIMBUS_BLOB_BACKEND:-fs}
+      MEDIANIMBUS_S3_BUCKET: medianimbus-input
+      MEDIANIMBUS_S3_ENDPOINT: http://minio:9000
+      MEDIANIMBUS_S3_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: medianimbus-local
+      AWS_SECRET_ACCESS_KEY: medianimbus-local-only
+      OLLAMA_HOST: http://ollama:11434
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  minio:
+    profiles: ["s3"]
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    environment:
+      MINIO_ROOT_USER: medianimbus-local
+      MINIO_ROOT_PASSWORD: medianimbus-local-only
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      retries: 20
+
+  minio-init:
+    profiles: ["s3"]
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      sh -c "mc alias set local http://minio:9000 medianimbus-local medianimbus-local-only &&
+             mc mb --ignore-existing local/medianimbus-input &&
+             mc version enable local/medianimbus-input"
+
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:latest
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+
+volumes:
+  medianimbus-data:
+  minio-data:
+  ollama-data:

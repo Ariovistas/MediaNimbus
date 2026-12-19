@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "medianimbus"
+version = "1.0.0"
+description = "Durable, cost-capped media processing into validated private HLS with reviewed captions"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "pydantic>=2.6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6", "boto3>=1.34", "moto[s3]>=5.0", "python-hcl2>=4.3"]
+aws = ["boto3>=1.34"]
+speech = ["faster-whisper>=1.0"]
+bench = ["matplotlib>=3.8"]
+
+[project.scripts]
+medianimbus = "medianimbus.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+medianimbus = ["static/*", "static/assets/*", "ratecards/*.json"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+extend-exclude = ["web", "infra"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+ignore = ["E501", "B905", "S101", "S310", "S112", "S603", "S607", "S608", "S311", "B008", "UP042", "SIM105", "SIM108"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B", "SIM"]
+"scripts/*" = ["S"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

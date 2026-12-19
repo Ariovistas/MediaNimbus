@@ -1,0 +1,114 @@
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }} (lint, tests, demo)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install FFmpeg (Ubuntu's build includes the flite voice used by the speech tests)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check src tests scripts
+      - name: Tests
+        run: pytest -q
+      - name: Demo (20 end-to-end checks against real FFmpeg)
+        if: matrix.python == '3.12'
+        run: medianimbus demo --dir /tmp/demo-run
+      - name: Experiments E01-E08
+        if: matrix.python == '3.12'
+        run: medianimbus experiments --out /tmp/experiments
+      - name: Benchmark smoke run
+        if: matrix.python == '3.12'
+        run: |
+          pip install -e ".[bench]"
+          python scripts/bench.py --quick --out /tmp/bench
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.python == '3.12'
+        with:
+          name: demo-evidence
+          path: |
+            /tmp/demo-run/evidence
+            /tmp/experiments
+            /tmp/bench
+          if-no-files-found: ignore
+
+  web:
+    name: Web app (typecheck, tests, build is current)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Committed bundle matches the source
+        working-directory: .
+        run: git diff --exit-code -- src/medianimbus/static || (echo "::error::rebuild the web app (make web) and commit src/medianimbus/static" && exit 1)
+
+  infra:
+    name: Infrastructure (static checks only, nothing is applied)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "python-hcl2>=4.3"
+      - name: Policy checks (encryption, public access, DLQs, budgets, count-gated deploy)
+        run: python scripts/check_iac.py
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: terraform fmt and validate (no credentials, no backend)
+        working-directory: infra/terraform/envs/sandbox
+        run: |
+          terraform fmt -check -recursive -diff ../.. || echo "::warning::terraform fmt would change files (run terraform fmt -recursive infra/terraform)"
+          terraform init -backend=false -input=false
+          terraform validate
+
+  docker:
+    name: Container image builds
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: medianimbus:ci
+      - name: Smoke test
+        run: |
+          docker run -d --name mn -p 127.0.0.1:8040:8040 medianimbus:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8040/healthz && break; sleep 1; done
+          docker logs mn 2>&1 | sed 's/#token=.*/#token=(redacted)/' | head -5
+          docker rm -f mn

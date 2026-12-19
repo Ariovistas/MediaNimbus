@@ -1,0 +1,26 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+# local state, media and secrets never go in Git
+.medianimbus/
+demo-run/
+bench-run/
+*.mp4
+*.mov
+*.m4v
+*.m3u8
+*.key
+token-*.txt
+.env
+infra/terraform/**/.terraform/
+infra/terraform/**/*.tfstate*
+infra/terraform/**/terraform.tfvars
+# web app: dependencies only; the built bundle in src/medianimbus/static is committed so pip installs work without Node
+web/node_modules/

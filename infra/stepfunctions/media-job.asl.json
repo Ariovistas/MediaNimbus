@@ -1,0 +1,90 @@
+{
+  "Comment": "MediaNimbus media job (Standard workflow). One execution per job attempt, named MN-<sha16>-<attempt> so a repeated StartExecution is idempotent. Mirrors the local worker's state machine; NOT deployed by this repository.",
+  "StartAt": "ClaimAttempt",
+  "TimeoutSeconds": 7200,
+  "States": {
+    "ClaimAttempt": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {"FunctionName": "${control_function_arn}", "Payload": {"action": "claim", "input.$": "$"}},
+      "ResultSelector": {"claim.$": "$.Payload"},
+      "ResultPath": "$.claim",
+      "Retry": [{"ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "RecordFailure"}],
+      "Next": "ClaimGranted"
+    },
+    "ClaimGranted": {
+      "Type": "Choice",
+      "Choices": [{"Variable": "$.claim.claim.granted", "BooleanEquals": true, "Next": "ProbeAndPlan"}],
+      "Default": "StaleAttempt"
+    },
+    "StaleAttempt": {"Type": "Succeed", "Comment": "Another attempt owns the fence; this execution exits without side effects."},
+    "ProbeAndPlan": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::ecs:runTask.sync",
+      "Parameters": {
+        "Cluster": "${cluster_arn}",
+        "TaskDefinition": "${worker_task_definition_arn}",
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {"AwsvpcConfiguration": {"Subnets": ${private_subnets_json}, "AssignPublicIp": "DISABLED"}},
+        "Overrides": {"ContainerOverrides": [{"Name": "worker", "Command": ["medianimbus-step", "probe-plan"], "Environment": [{"Name": "MN_JOB_INPUT", "Value.$": "States.JsonToString($)"}]}]}
+      },
+      "ResultPath": null,
+      "TimeoutSeconds": 900,
+      "HeartbeatSeconds": 120,
+      "Retry": [{"ErrorEquals": ["ECS.AmazonECSException", "States.Timeout"], "IntervalSeconds": 10, "MaxAttempts": 2, "BackoffRate": 2}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "RecordFailure"}],
+      "Next": "EncodeValidatePublish"
+    },
+    "EncodeValidatePublish": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::ecs:runTask.sync",
+      "Comment": "Encode every rendition into attempt-scoped staging, validate the bundle (manifest, keyframes, SSIM/PSNR, A/V skew), then publish by compare-and-swap on the job's published pointer.",
+      "Parameters": {
+        "Cluster": "${cluster_arn}",
+        "TaskDefinition": "${worker_task_definition_arn}",
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {"AwsvpcConfiguration": {"Subnets": ${private_subnets_json}, "AssignPublicIp": "DISABLED"}},
+        "Overrides": {"ContainerOverrides": [{"Name": "worker", "Command": ["medianimbus-step", "encode-validate-publish"], "Environment": [{"Name": "MN_JOB_INPUT", "Value.$": "States.JsonToString($)"}]}]}
+      },
+      "ResultPath": null,
+      "TimeoutSeconds": 5400,
+      "HeartbeatSeconds": 300,
+      "Retry": [{"ErrorEquals": ["ECS.AmazonECSException"], "IntervalSeconds": 15, "MaxAttempts": 2, "BackoffRate": 2}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "RecordFailure"}],
+      "Next": "WantsCaptions"
+    },
+    "WantsCaptions": {
+      "Type": "Choice",
+      "Choices": [{"Variable": "$.options.speech", "BooleanEquals": true, "Next": "Captions"}],
+      "Default": "Settle"
+    },
+    "Captions": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Comment": "Speech is best effort: a failure becomes a warning on the job, never a failed job.",
+      "Parameters": {"FunctionName": "${control_function_arn}", "Payload": {"action": "captions", "input.$": "$"}},
+      "ResultPath": null,
+      "TimeoutSeconds": 900,
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.captions_error", "Next": "Settle"}],
+      "Next": "Settle"
+    },
+    "Settle": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {"FunctionName": "${control_function_arn}", "Payload": {"action": "settle", "input.$": "$"}},
+      "ResultPath": null,
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 5, "MaxAttempts": 5, "BackoffRate": 2}],
+      "End": true
+    },
+    "RecordFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {"FunctionName": "${control_function_arn}", "Payload": {"action": "fail", "input.$": "$"}},
+      "ResultPath": null,
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 5, "MaxAttempts": 5, "BackoffRate": 2}],
+      "Next": "Failed"
+    },
+    "Failed": {"Type": "Fail", "Error": "MediaJobFailed", "Cause": "See the job's events and attempt receipts."}
+  }
+}

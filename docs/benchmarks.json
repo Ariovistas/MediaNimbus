@@ -1,0 +1,183 @@
+{
+  "machine": {
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v2836-x86_64-with-glibc2.39",
+    "cpus": 4,
+    "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers"
+  },
+  "measured_at": "2026-12-18",
+  "jobs": [
+    {
+      "profile": "fixed360",
+      "source": "640x360",
+      "duration_s": 3,
+      "state": "READY",
+      "wall_s": 1.29,
+      "realtime_factor": 0.429,
+      "renditions": [
+        "360p 640x360"
+      ],
+      "estimate_usd": "0.001354",
+      "estimate_compute_usd": "0.000598",
+      "measured_usd": "0.000035",
+      "ssim": {
+        "360p": 0.9941
+      }
+    },
+    {
+      "profile": "fixed360",
+      "source": "640x360",
+      "duration_s": 6,
+      "state": "READY",
+      "wall_s": 1.97,
+      "realtime_factor": 0.328,
+      "renditions": [
+        "360p 640x360"
+      ],
+      "estimate_usd": "0.001530",
+      "estimate_compute_usd": "0.000647",
+      "measured_usd": "0.000053",
+      "ssim": {
+        "360p": 0.9939
+      }
+    },
+    {
+      "profile": "fixed360",
+      "source": "640x360",
+      "duration_s": 12,
+      "state": "READY",
+      "wall_s": 2.87,
+      "realtime_factor": 0.239,
+      "renditions": [
+        "360p 640x360"
+      ],
+      "estimate_usd": "0.001885",
+      "estimate_compute_usd": "0.000746",
+      "measured_usd": "0.000078",
+      "ssim": {
+        "360p": 0.993
+      }
+    },
+    {
+      "profile": "fixed360",
+      "source": "640x360",
+      "duration_s": 24,
+      "state": "READY",
+      "wall_s": 5.08,
+      "realtime_factor": 0.212,
+      "renditions": [
+        "360p 640x360"
+      ],
+      "estimate_usd": "0.002587",
+      "estimate_compute_usd": "0.000944",
+      "measured_usd": "0.000139",
+      "ssim": {
+        "360p": 0.9926
+      }
+    },
+    {
+      "profile": "standard",
+      "source": "1280x720",
+      "duration_s": 3,
+      "state": "READY",
+      "wall_s": 3.25,
+      "realtime_factor": 1.084,
+      "renditions": [
+        "360p 640x360",
+        "720p 1280x720"
+      ],
+      "estimate_usd": "0.001801",
+      "estimate_compute_usd": "0.000713",
+      "measured_usd": "0.000089",
+      "ssim": {
+        "360p": 0.9926,
+        "720p": 0.9953
+      }
+    },
+    {
+      "profile": "standard",
+      "source": "1280x720",
+      "duration_s": 6,
+      "state": "READY",
+      "wall_s": 5.3,
+      "realtime_factor": 0.884,
+      "renditions": [
+        "360p 640x360",
+        "720p 1280x720"
+      ],
+      "estimate_usd": "0.002420",
+      "estimate_compute_usd": "0.000878",
+      "measured_usd": "0.000145",
+      "ssim": {
+        "360p": 0.9928,
+        "720p": 0.995
+      }
+    },
+    {
+      "profile": "standard",
+      "source": "1280x720",
+      "duration_s": 12,
+      "state": "READY",
+      "wall_s": 8.59,
+      "realtime_factor": 0.716,
+      "renditions": [
+        "360p 640x360",
+        "720p 1280x720"
+      ],
+      "estimate_usd": "0.003655",
+      "estimate_compute_usd": "0.001207",
+      "measured_usd": "0.000235",
+      "ssim": {
+        "360p": 0.9928,
+        "720p": 0.9948
+      }
+    },
+    {
+      "profile": "standard",
+      "source": "1280x720",
+      "duration_s": 24,
+      "state": "READY",
+      "wall_s": 14.88,
+      "realtime_factor": 0.62,
+      "renditions": [
+        "360p 640x360",
+        "720p 1280x720"
+      ],
+      "estimate_usd": "0.006116",
+      "estimate_compute_usd": "0.001865",
+      "measured_usd": "0.000408",
+      "ssim": {
+        "360p": 0.9929,
+        "720p": 0.9948
+      }
+    }
+  ],
+  "api": {
+    "GET /v1/jobs": {
+      "n": 200,
+      "p50_ms": 20.11,
+      "p95_ms": 25.45
+    },
+    "GET /v1/jobs/{id}": {
+      "n": 200,
+      "p50_ms": 7.68,
+      "p95_ms": 10.07
+    },
+    "GET /v1/jobs/{id}/events": {
+      "n": 200,
+      "p50_ms": 6.63,
+      "p95_ms": 8.79
+    },
+    "GET /v1/jobs/{id}/cost": {
+      "n": 200,
+      "p50_ms": 7.22,
+      "p95_ms": 8.61
+    },
+    "POST /v1/jobs/{id}/playback": {
+      "n": 200,
+      "p50_ms": 7.89,
+      "p95_ms": 10.35
+    }
+  },
+  "note": "Local machine numbers, not targets. Costs use the illustrative rate card, not a quote."
+}
